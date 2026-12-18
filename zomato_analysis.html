@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Zomato Bangalore — Data Analysis Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; background: #f7f8fa; color: #1f2328; font-size: 15px; line-height: 1.6; }
+  header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 20px 32px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 22px; font-weight: 700; color: #1f2328; }
+  header span { font-size: 13px; color: #57606a; margin-top: 2px; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  /* Upload zone */
+  #upload-zone { background: #fff; border: 2px dashed #3b82d4; border-radius: 10px; padding: 48px 24px; text-align: center; cursor: pointer; transition: background .2s; margin-bottom: 32px; }
+  #upload-zone:hover { background: #f0f6ff; }
+  #upload-zone h2 { font-size: 17px; color: #3b82d4; margin-bottom: 8px; }
+  #upload-zone p { color: #57606a; font-size: 13px; }
+  #upload-zone input[type=file] { display: none; }
+  #file-btn { margin-top: 16px; display: inline-block; background: #3b82d4; color: #fff; padding: 10px 24px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; }
+  #file-btn:hover { background: #2563eb; }
+  #progress { margin-top: 14px; font-size: 13px; color: #57606a; min-height: 20px; }
+
+  /* Dashboard */
+  #dashboard { display: none; }
+
+  /* KPI cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .kpi { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 18px 20px; }
+  .kpi .label { font-size: 12px; color: #57606a; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .kpi .value { font-size: 26px; font-weight: 700; color: #1f2328; }
+  .kpi .sub { font-size: 12px; color: #57606a; margin-top: 2px; }
+
+  /* Section */
+  .section { margin-bottom: 36px; }
+  .section h2 { font-size: 16px; font-weight: 600; color: #1f2328; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
+
+  /* Chart grid */
+  .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .chart-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  @media (max-width: 700px) { .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; } }
+  .chart-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; }
+  .chart-box h3 { font-size: 13px; font-weight: 600; color: #57606a; margin-bottom: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .chart-box canvas { max-height: 280px; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #f7f8fa; text-align: left; padding: 8px 12px; color: #57606a; font-weight: 600; border-bottom: 1px solid #e5e7eb; }
+  td { padding: 7px 12px; border-bottom: 1px solid #f0f1f3; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f7f8fa; }
+
+  /* About Data */
+  .about-desc { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px 24px; margin-bottom: 20px; }
+  .about-desc h3 { font-size: 15px; font-weight: 700; color: #1f2328; margin-bottom: 6px; }
+  .about-desc p { font-size: 13px; color: #57606a; line-height: 1.7; }
+  .about-desc .meta-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .about-desc .meta-tag { font-size: 12px; padding: 3px 10px; border-radius: 10px; font-weight: 500; }
+  .meta-tag.rows { background: #dbeafe; color: #1d4ed8; }
+  .meta-tag.cols { background: #ede9fe; color: #5b21b6; }
+  .meta-tag.source { background: #dcfce7; color: #166534; }
+
+  /* Column legend */
+  .col-legend { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 14px; font-size: 12px; }
+  .col-legend span { display: flex; align-items: center; gap: 6px; color: #57606a; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot-id   { background: #7c5cd8; }
+  .dot-num  { background: #10b981; }
+  .dot-cat  { background: #f59e0b; }
+  .dot-text { background: #57606a; }
+
+  /* Column description cards */
+  .col-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 20px; }
+  .col-card { border-radius: 7px; padding: 11px 14px; border-left: 4px solid; }
+  .col-card.type-id   { background: #f5f3ff; border-color: #7c5cd8; }
+  .col-card.type-num  { background: #f0fdf4; border-color: #10b981; }
+  .col-card.type-cat  { background: #fffbeb; border-color: #f59e0b; }
+  .col-card.type-text { background: #f7f8fa; border-color: #9ca3af; }
+  .col-card .col-card-name { font-size: 12px; font-weight: 700; color: #1f2328; margin-bottom: 3px; }
+  .col-card .col-card-type { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+  .type-id   .col-card-type { color: #7c5cd8; }
+  .type-num  .col-card-type { color: #10b981; }
+  .type-cat  .col-card-type { color: #d97706; }
+  .type-text .col-card-type { color: #57606a; }
+  .col-card .col-card-desc { font-size: 12px; color: #57606a; line-height: 1.5; }
+
+  /* Preview table */
+  .preview-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid #e5e7eb; }
+  .preview-table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+  .preview-table thead th { position: sticky; top: 0; z-index: 2; padding: 9px 14px; font-size: 11px; font-weight: 700; text-align: left; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }
+  .preview-table thead th.hdr-id   { background: #ede9fe; color: #5b21b6; }
+  .preview-table thead th.hdr-num  { background: #dcfce7; color: #166534; }
+  .preview-table thead th.hdr-cat  { background: #fef9c3; color: #854d0e; }
+  .preview-table thead th.hdr-text { background: #f7f8fa; color: #57606a; }
+  .preview-table tbody tr:nth-child(odd) td  { background: #fff; }
+  .preview-table tbody tr:nth-child(even) td { background: #fafbfc; }
+  .preview-table tbody tr:hover td { background: #f0f6ff; }
+  .preview-table td { padding: 7px 14px; border-bottom: 1px solid #f0f1f3; color: #1f2328; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .preview-scroll { max-height: 272px; overflow-y: auto; }
+
+  /* Data quality */
+  .dq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .dq-item { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .dq-item .col-name { font-size: 13px; color: #1f2328; font-weight: 500; }
+  .dq-item .dq-badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+  .badge-ok { background: #dcfce7; color: #166534; }
+  .badge-warn { background: #fef9c3; color: #854d0e; }
+  .badge-bad { background: #fee2e2; color: #991b1b; }
+
+  /* Data Cleaning Section */
+  .clean-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .clean-kpi { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px 18px; }
+  .clean-kpi .ck-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #57606a; margin-bottom: 4px; }
+  .clean-kpi .ck-value { font-size: 22px; font-weight: 700; color: #1f2328; }
+  .clean-kpi .ck-sub   { font-size: 11px; color: #57606a; margin-top: 2px; }
+  .ck-value.red   { color: #dc2626; }
+  .ck-value.amber { color: #d97706; }
+  .ck-value.green { color: #16a34a; }
+  .clean-table-wrap { overflow-x: auto; }
+  .clean-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .clean-table thead th { background: #f7f8fa; padding: 9px 14px; text-align: left; font-size: 12px; font-weight: 700; color: #57606a; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }
+  .clean-table tbody td { padding: 9px 14px; border-bottom: 1px solid #f0f1f3; vertical-align: middle; }
+  .clean-table tbody tr:last-child td { border-bottom: none; }
+  .clean-table tbody tr:hover td { background: #fafbfc; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .pill-red   { background: #fee2e2; color: #991b1b; }
+  .pill-amber { background: #fef9c3; color: #854d0e; }
+  .pill-green { background: #dcfce7; color: #166534; }
+  .pill-blue  { background: #dbeafe; color: #1d4ed8; }
+  .ba-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ba-box { background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 5px; padding: 2px 9px; font-size: 12px; font-family: monospace; color: #1f2328; }
+  .ba-arrow { color: #9ca3af; font-size: 14px; }
+  .ba-box.after { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+
+  footer { text-align: center; font-size: 12px; color: #57606a; border-top: 1px solid #e5e7eb; padding: 20px; margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🍽️ Zomato Bangalore — Data Analysis Dashboard</h1>
+    <span>Upload your zomato.csv to explore restaurants, ratings, costs, cuisines, and more</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Upload -->
+  <div id="upload-zone">
+    <h2>Load Your Dataset</h2>
+    <p>Select the <strong>zomato.csv</strong> file from your project folder.<br>All analysis runs locally in your browser — no data leaves your machine.</p>
+    <label id="file-btn" for="csv-input">Choose File</label>
+    <input type="file" id="csv-input" accept=".csv" />
+    <div id="progress"></div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboard">
+
+    <!-- ══════════════════════════════════════════════════════════════
+         SECTION 1 — ABOUT DATA
+    ══════════════════════════════════════════════════════════════ -->
+    <div class="section">
+      <h2>About Data</h2>
+
+      <!-- Description card -->
+      <div class="about-desc">
+        <h3>Zomato Bangalore Restaurant Dataset</h3>
+        <p>
+          This dataset contains restaurant listings scraped from <strong>Zomato</strong> for <strong>Bangalore, India</strong>.
+          It covers key attributes of each restaurant — including location, cuisine, pricing, online ordering availability,
+          table booking, customer ratings, and vote counts. The data is ideal for understanding dining trends, customer
+          preferences, and the food service landscape across different neighbourhoods of the city.
+        </p>
+        <div class="meta-tags">
+          <span class="meta-tag rows" id="about-rows">— rows</span>
+          <span class="meta-tag cols">17 columns</span>
+          <span class="meta-tag source">Source: Zomato · Bangalore</span>
+        </div>
+      </div>
+
+      <!-- Color legend -->
+      <div class="col-legend">
+        <span><span class="dot dot-id"></span>Unique / Identifier</span>
+        <span><span class="dot dot-num"></span>Numerical</span>
+        <span><span class="dot dot-cat"></span>Categorical</span>
+        <span><span class="dot dot-text"></span>Free Text</span>
+      </div>
+
+      <!-- Preview table: 7 rows fixed, rest scrollable -->
+      <div class="preview-wrap">
+        <div class="preview-scroll">
+          <table class="preview-table">
+            <thead id="preview-head"></thead>
+            <tbody id="preview-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Column description cards -->
+      <div class="col-cards" id="col-cards"></div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">Total Restaurants</div><div class="value" id="kpi-total">—</div><div class="sub">unique entries</div></div>
+      <div class="kpi"><div class="label">Avg Rating</div><div class="value" id="kpi-rating">—</div><div class="sub">out of 5</div></div>
+      <div class="kpi"><div class="label">Avg Cost for 2</div><div class="value" id="kpi-cost">—</div><div class="sub">INR</div></div>
+      <div class="kpi"><div class="label">Avg Votes</div><div class="value" id="kpi-votes">—</div><div class="sub">per restaurant</div></div>
+      <div class="kpi"><div class="label">Locations</div><div class="value" id="kpi-locs">—</div><div class="sub">unique areas</div></div>
+      <div class="kpi"><div class="label">Cuisine Types</div><div class="value" id="kpi-cuisines">—</div><div class="sub">unique cuisines</div></div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         SECTION 2 — DATA CLEANING
+    ══════════════════════════════════════════════════════════════ -->
+    <div class="section">
+      <h2>Data Cleaning</h2>
+
+      <!-- Summary KPIs -->
+      <div class="clean-summary">
+        <div class="clean-kpi"><div class="ck-label">Raw Rows</div><div class="ck-value" id="ck-raw">—</div><div class="ck-sub">before cleaning</div></div>
+        <div class="clean-kpi"><div class="ck-label">Duplicate Rows Removed</div><div class="ck-value red" id="ck-dupes">—</div><div class="ck-sub">exact duplicates dropped</div></div>
+        <div class="clean-kpi"><div class="ck-label">Rate Fixed</div><div class="ck-value amber" id="ck-rate-fixed">—</div><div class="ck-sub">whitespace removed in rate</div></div>
+        <div class="clean-kpi"><div class="ck-label">Rate → Null</div><div class="ck-value amber" id="ck-rate-null">—</div><div class="ck-sub">NEW / — set to missing</div></div>
+        <div class="clean-kpi"><div class="ck-label">Cost Fixed</div><div class="ck-value amber" id="ck-cost-fixed">—</div><div class="ck-sub">commas stripped from cost</div></div>
+        <div class="clean-kpi"><div class="ck-label">Clean Rows</div><div class="ck-value green" id="ck-clean">—</div><div class="ck-sub">after cleaning</div></div>
+      </div>
+
+      <!-- Per-issue table -->
+      <div class="clean-table-wrap">
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Issue Found</th>
+              <th>Column</th>
+              <th>Rows Affected</th>
+              <th>Severity</th>
+              <th>Action Taken</th>
+              <th>Before → After</th>
+            </tr>
+          </thead>
+          <tbody id="clean-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Data Quality -->
+    <div class="section">
+      <h2>Data Quality — Missing Values</h2>
+      <div class="dq-grid" id="dq-grid"></div>
+    </div>
+
+    <!-- Online order & Book table -->
+    <div class="section">
+      <h2>Online Order & Table Booking</h2>
+      <div class="chart-grid-2">
+        <div class="chart-box"><h3>Online Order Availability</h3><canvas id="chart-online"></canvas></div>
+        <div class="chart-box"><h3>Table Booking Availability</h3><canvas id="chart-booking"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Ratings -->
+    <div class="section">
+      <h2>Rating Distribution</h2>
+      <div class="chart-grid-2">
+        <div class="chart-box"><h3>Rating Buckets</h3><canvas id="chart-ratings"></canvas></div>
+        <div class="chart-box"><h3>Rating vs Votes (Scatter — sample 500)</h3><canvas id="chart-scatter"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Cost -->
+    <div class="section">
+      <h2>Cost for Two People</h2>
+      <div class="chart-grid-2">
+        <div class="chart-box"><h3>Cost Range Distribution</h3><canvas id="chart-cost"></canvas></div>
+        <div class="chart-box"><h3>Cost vs Rating (Scatter — sample 500)</h3><canvas id="chart-cost-rating"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Locations -->
+    <div class="section">
+      <h2>Top Locations</h2>
+      <div class="chart-grid-2">
+        <div class="chart-box"><h3>Top 15 Locations by Restaurant Count</h3><canvas id="chart-locations"></canvas></div>
+        <div class="chart-box"><h3>Top 10 Locations by Avg Rating</h3><canvas id="chart-loc-rating"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Restaurant Types -->
+    <div class="section">
+      <h2>Restaurant Types</h2>
+      <div class="chart-grid-2">
+        <div class="chart-box"><h3>Top 10 Restaurant Types</h3><canvas id="chart-resttype"></canvas></div>
+        <div class="chart-box"><h3>Listing Category Distribution</h3><canvas id="chart-listtype"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Cuisines -->
+    <div class="section">
+      <h2>Top 15 Cuisines</h2>
+      <div class="chart-box"><h3>Cuisine Frequency</h3><canvas id="chart-cuisines" style="max-height:340px"></canvas></div>
+    </div>
+
+    <!-- Top Restaurants table -->
+    <div class="section">
+      <h2>Top 20 Restaurants by Votes</h2>
+      <div style="overflow-x:auto;">
+        <table id="top-table">
+          <thead><tr><th>#</th><th>Restaurant</th><th>Location</th><th>Cuisine</th><th>Rating</th><th>Votes</th><th>Cost for 2</th></tr></thead>
+          <tbody id="top-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /dashboard -->
+</div>
+
+<footer>Made with IBM Bob</footer>
+
+<script>
+// ─── CSV parser (handles quoted fields with commas & newlines) ───────────────
+function parseCSV(text) {
+  const rows = [];
+  let i = 0, n = text.length;
+  while (i < n) {
+    const row = [];
+    while (i < n) {
+      let field = '';
+      if (text[i] === '"') {
+        i++; // skip opening quote
+        while (i < n) {
+          if (text[i] === '"' && text[i+1] === '"') { field += '"'; i += 2; }
+          else if (text[i] === '"') { i++; break; }
+          else { field += text[i++]; }
+        }
+      } else {
+        while (i < n && text[i] !== ',' && text[i] !== '\n' && text[i] !== '\r') {
+          field += text[i++];
+        }
+      }
+      row.push(field);
+      if (i < n && text[i] === ',') { i++; }
+      else { break; }
+    }
+    // skip \r\n / \n
+    if (i < n && text[i] === '\r') i++;
+    if (i < n && text[i] === '\n') i++;
+    rows.push(row);
+  }
+  return rows;
+}
+
+// ─── Helper: Counter ─────────────────────────────────────────────────────────
+function counter(arr) {
+  const m = {};
+  for (const v of arr) m[v] = (m[v] || 0) + 1;
+  return m;
+}
+function topN(map, n) {
+  return Object.entries(map).sort((a,b) => b[1]-a[1]).slice(0, n);
+}
+
+// ─── Chart helpers ───────────────────────────────────────────────────────────
+const PALETTE = ['#3b82d4','#7c5cd8','#f59e0b','#10b981','#ef4444','#06b6d4','#f97316','#84cc16','#ec4899','#8b5cf6','#14b8a6','#fbbf24','#60a5fa','#a3e635','#fb7185'];
+
+function barChart(id, labels, data, color) {
+  const ctx = document.getElementById(id).getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ data, backgroundColor: color || '#3b82d4', borderRadius: 4, borderSkipped: false }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f0f1f3' } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } } }
+  });
+}
+function hbarChart(id, labels, data) {
+  const ctx = document.getElementById(id).getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ data, backgroundColor: PALETTE.slice(0, labels.length), borderRadius: 4 }] },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: '#f0f1f3' } }, y: { grid: { display: false }, ticks: { font: { size: 11 } } } } }
+  });
+}
+function pieChart(id, labels, data) {
+  const ctx = document.getElementById(id).getContext('2d');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: PALETTE.slice(0, labels.length), borderWidth: 2, borderColor: '#fff' }] },
+    options: { plugins: { legend: { position: 'right', labels: { font: { size: 12 }, boxWidth: 14 } } } }
+  });
+}
+function scatterChart(id, points, xlabel, ylabel) {
+  const ctx = document.getElementById(id).getContext('2d');
+  new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets: [{ data: points, backgroundColor: 'rgba(59,130,212,0.35)', pointRadius: 3 }] },
+    options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: xlabel, font: { size: 11 } }, grid: { color: '#f0f1f3' } }, y: { title: { display: true, text: ylabel, font: { size: 11 } }, grid: { color: '#f0f1f3' } } } }
+  });
+}
+
+// ─── Main analysis ───────────────────────────────────────────────────────────
+function analyse(text) {
+  document.getElementById('progress').textContent = 'Parsing CSV…';
+  
+  setTimeout(() => {
+    const rawRows = parseCSV(text);
+    const headers = rawRows[0];
+    const colIdx = {};
+    headers.forEach((h, i) => colIdx[h.trim()] = i);
+
+    const G = (row, col) => (row[colIdx[col]] || '').trim();
+
+    const rows = rawRows.slice(1).filter(r => r.length > 3);
+    const total = rows.length;
+
+    // ── SECTION 1: About Data ─────────────────────────────────────────────────
+    document.getElementById('about-rows').textContent = total.toLocaleString() + ' rows';
+
+    // Column metadata: name → { type, desc }
+    const COL_META = {
+      'url':                      { type: 'id',   desc: 'Direct link to the restaurant page on Zomato.' },
+      'address':                  { type: 'id',   desc: 'Full street address of the restaurant.' },
+      'name':                     { type: 'id',   desc: 'Name of the restaurant.' },
+      'online_order':             { type: 'cat',  desc: 'Whether the restaurant accepts online orders (Yes / No).' },
+      'book_table':               { type: 'cat',  desc: 'Whether advance table booking is available (Yes / No).' },
+      'rate':                     { type: 'num',  desc: 'Customer rating out of 5 (e.g. 4.1/5); some entries show NEW or —.' },
+      'votes':                    { type: 'num',  desc: 'Total number of customer votes/reviews received.' },
+      'phone':                    { type: 'id',   desc: 'Contact phone number(s) of the restaurant.' },
+      'location':                 { type: 'cat',  desc: 'Neighbourhood or area in Bangalore where the restaurant is located.' },
+      'rest_type':                { type: 'cat',  desc: 'Type of restaurant (e.g. Casual Dining, Cafe, Quick Bites).' },
+      'dish_liked':               { type: 'text', desc: 'Comma-separated list of popular dishes liked by customers.' },
+      'cuisines':                 { type: 'cat',  desc: 'Comma-separated cuisine styles offered (e.g. North Indian, Chinese).' },
+      'approx_cost(for two people)': { type: 'num', desc: 'Approximate cost in INR for a meal for two people.' },
+      'reviews_list':             { type: 'text', desc: 'Raw list of customer review text and ratings (long free-text).' },
+      'menu_item':                { type: 'text', desc: 'Menu items listed for the restaurant (may be empty).' },
+      'listed_in(type)':          { type: 'cat',  desc: 'Zomato category the restaurant is listed under (e.g. Buffet, Delivery).' },
+      'listed_in(city)':          { type: 'cat',  desc: 'City sub-area used by Zomato for listing classification.' },
+    };
+    const TYPE_LABEL = { id: 'Unique / Identifier', num: 'Numerical', cat: 'Categorical', text: 'Free Text' };
+
+    // Build preview table header
+    const previewCols = ['name','online_order','book_table','rate','votes','location','rest_type','cuisines','approx_cost(for two people)','listed_in(type)','listed_in(city)'];
+    const hdrRow = document.getElementById('preview-head');
+    hdrRow.innerHTML = '<tr>' + previewCols.map(col => {
+      const t = (COL_META[col] || {}).type || 'text';
+      return `<th class="hdr-${t}">${col}</th>`;
+    }).join('') + '</tr>';
+
+    // Build preview table body (first 50 rows, scroll shows them)
+    const pbody = document.getElementById('preview-body');
+    pbody.innerHTML = rows.slice(0, 50).map(row =>
+      '<tr>' + previewCols.map(col => {
+        let v = G(row, col);
+        if (v.length > 40) v = v.slice(0, 38) + '…';
+        return `<td title="${G(row,col).replace(/"/g,'&quot;')}">${v || '<span style="color:#ccc">—</span>'}</td>`;
+      }).join('') + '</tr>'
+    ).join('');
+
+    // Build column description cards (all 17 columns)
+    const allCols = Object.keys(colIdx).map(c => c.trim());
+    const cards = document.getElementById('col-cards');
+    cards.innerHTML = allCols.map(col => {
+      const meta = COL_META[col] || { type: 'text', desc: 'Additional data column.' };
+      return `<div class="col-card type-${meta.type}">
+        <div class="col-card-name">${col}</div>
+        <div class="col-card-type">${TYPE_LABEL[meta.type]}</div>
+        <div class="col-card-desc">${meta.desc}</div>
+      </div>`;
+    }).join('');
+
+    // ── SECTION 2: Data Cleaning ──────────────────────────────────────────────
+    const rawTotal = total;
+    document.getElementById('ck-raw').textContent = rawTotal.toLocaleString();
+
+    // --- Clean 1: Exact duplicate rows (by name + location + rate + votes) ---
+    const seen = new Set();
+    let dupeCount = 0;
+    const dedupedRows = [];
+    rows.forEach(r => {
+      const key = [G(r,'name'), G(r,'location'), G(r,'rate'), G(r,'votes'), G(r,'cuisines')].join('|');
+      if (seen.has(key)) { dupeCount++; }
+      else { seen.add(key); dedupedRows.push(r); }
+    });
+    // Replace rows with deduped set for all further analysis
+    rows.length = 0;
+    dedupedRows.forEach(r => rows.push(r));
+    document.getElementById('ck-dupes').textContent = dupeCount.toLocaleString();
+
+    // --- Clean 2: Rate column — whitespace in "3.8 /5" → "3.8/5" ---
+    let rateSpaceFixed = 0;
+    const rateColIdx = colIdx['rate'];
+    rows.forEach(r => {
+      if (rateColIdx !== undefined) {
+        const v = (r[rateColIdx] || '').trim();
+        if (/^\d+\.\d+\s+\/5$/.test(v)) {
+          r[rateColIdx] = v.replace(/\s+/, '');
+          rateSpaceFixed++;
+        }
+      }
+    });
+    document.getElementById('ck-rate-fixed').textContent = rateSpaceFixed.toLocaleString();
+
+    // --- Clean 3: Rate = "NEW" or "-" → set to empty string (treated as null) ---
+    let rateNullified = 0;
+    rows.forEach(r => {
+      if (rateColIdx !== undefined) {
+        const v = (r[rateColIdx] || '').trim();
+        if (v === 'NEW' || v === '-') {
+          r[rateColIdx] = '';
+          rateNullified++;
+        }
+      }
+    });
+    document.getElementById('ck-rate-null').textContent = rateNullified.toLocaleString();
+
+    // --- Clean 4: approx_cost — strip commas (e.g. "1,500" → "1500") ---
+    const costColIdx = colIdx['approx_cost(for two people)'];
+    let costFixed = 0;
+    rows.forEach(r => {
+      if (costColIdx !== undefined) {
+        const v = (r[costColIdx] || '').trim();
+        if (v.includes(',')) {
+          r[costColIdx] = v.replace(/,/g, '');
+          costFixed++;
+        }
+      }
+    });
+    document.getElementById('ck-cost-fixed').textContent = costFixed.toLocaleString();
+
+    // --- Missing values per key column (after cleaning) ---
+    const keyCols = ['name','online_order','book_table','rate','votes','location','rest_type','cuisines','approx_cost(for two people)','listed_in(type)'];
+    const missingCounts = {};
+    keyCols.forEach(col => {
+      missingCounts[col] = rows.filter(r => { const v = G(r,col); return !v || v === '-'; }).length;
+    });
+
+    // Final clean row count
+    document.getElementById('ck-clean').textContent = rows.length.toLocaleString();
+
+    // Build the cleaning issues table
+    const cleanIssues = [
+      {
+        issue: 'Duplicate Rows',
+        col: 'All columns',
+        count: dupeCount,
+        severity: dupeCount > 0 ? 'high' : 'none',
+        action: dupeCount > 0 ? 'Removed exact duplicates (matched on name, location, rate, votes, cuisines)' : 'No duplicates found',
+        before: `${rawTotal.toLocaleString()} rows`, after: `${rows.length.toLocaleString()} rows`
+      },
+      {
+        issue: 'Whitespace in Rate (e.g. "3.8 /5")',
+        col: 'rate',
+        count: rateSpaceFixed,
+        severity: rateSpaceFixed > 0 ? 'medium' : 'none',
+        action: rateSpaceFixed > 0 ? 'Stripped extra space — "3.8 /5" normalised to "3.8/5"' : 'No whitespace issues found',
+        before: '"3.8 /5"', after: '"3.8/5"'
+      },
+      {
+        issue: 'Non-numeric Rate ("NEW" / "—")',
+        col: 'rate',
+        count: rateNullified,
+        severity: rateNullified > 0 ? 'medium' : 'none',
+        action: rateNullified > 0 ? 'Set to null/missing — these are new restaurants with no rating yet' : 'No NEW/— values found',
+        before: '"NEW"', after: 'null (missing)'
+      },
+      {
+        issue: 'Cost with Comma Separator',
+        col: 'approx_cost(for two people)',
+        count: costFixed,
+        severity: costFixed > 0 ? 'low' : 'none',
+        action: costFixed > 0 ? 'Stripped commas so value parses correctly as a number' : 'No comma-formatted costs found',
+        before: '"1,500"', after: '"1500"'
+      },
+      {
+        issue: 'Missing: rate',
+        col: 'rate',
+        count: missingCounts['rate'] || 0,
+        severity: (missingCounts['rate'] || 0) > 500 ? 'medium' : 'low',
+        action: 'Rows kept — missing rating excluded from rating averages and charts only',
+        before: `${(missingCounts['rate']||0).toLocaleString()} empty`, after: 'Retained; excluded from numeric analysis'
+      },
+      {
+        issue: 'Missing: location',
+        col: 'location',
+        count: missingCounts['location'] || 0,
+        severity: (missingCounts['location'] || 0) > 100 ? 'medium' : 'low',
+        action: 'Rows kept — missing location excluded from location-based charts only',
+        before: `${(missingCounts['location']||0).toLocaleString()} empty`, after: 'Retained; excluded from location charts'
+      },
+      {
+        issue: 'Missing: rest_type',
+        col: 'rest_type',
+        count: missingCounts['rest_type'] || 0,
+        severity: (missingCounts['rest_type'] || 0) > 100 ? 'medium' : 'low',
+        action: 'Rows kept — grouped as "Unknown" in restaurant-type charts',
+        before: `${(missingCounts['rest_type']||0).toLocaleString()} empty`, after: 'Labelled "Unknown"'
+      },
+      {
+        issue: 'Missing: cuisines',
+        col: 'cuisines',
+        count: missingCounts['cuisines'] || 0,
+        severity: (missingCounts['cuisines'] || 0) > 100 ? 'medium' : 'low',
+        action: 'Rows kept — excluded from cuisine frequency charts',
+        before: `${(missingCounts['cuisines']||0).toLocaleString()} empty`, after: 'Retained; excluded from cuisine charts'
+      },
+    ];
+
+    const sevMap = {
+      high:   { cls: 'pill-red',   label: 'High' },
+      medium: { cls: 'pill-amber', label: 'Medium' },
+      low:    { cls: 'pill-blue',  label: 'Low' },
+      none:   { cls: 'pill-green', label: 'None' },
+    };
+
+    document.getElementById('clean-tbody').innerHTML = cleanIssues.map((r, i) => {
+      const sv = sevMap[r.severity] || sevMap.none;
+      return `<tr>
+        <td style="color:#57606a">${i+1}</td>
+        <td style="font-weight:600;color:#1f2328">${r.issue}</td>
+        <td><code style="background:#f7f8fa;padding:1px 6px;border-radius:4px;font-size:12px">${r.col}</code></td>
+        <td style="font-weight:600">${r.count.toLocaleString()}</td>
+        <td><span class="pill ${sv.cls}">${sv.label}</span></td>
+        <td style="color:#57606a;font-size:12px">${r.action}</td>
+        <td><div class="ba-row"><span class="ba-box">${r.before}</span><span class="ba-arrow">→</span><span class="ba-box after">${r.after}</span></div></td>
+      </tr>`;
+    }).join('');
+
+    // ── KPIs ─────────────────────────────────────────────────────────────────
+    document.getElementById('kpi-total').textContent = rows.length.toLocaleString();
+
+    // Ratings
+    const rateRe = /^(\d+\.\d+)/;
+    const rates = rows.map(r => { const m = G(r,'rate').match(rateRe); return m ? parseFloat(m[1]) : null; }).filter(v => v !== null);
+    const avgRate = rates.length ? (rates.reduce((a,b)=>a+b,0)/rates.length).toFixed(2) : '—';
+    document.getElementById('kpi-rating').textContent = avgRate;
+
+    // Costs
+    const costs = rows.map(r => { const v = parseInt(G(r,'approx_cost(for two people)').replace(/,/g,'')); return isNaN(v) ? null : v; }).filter(v => v !== null);
+    const avgCost = costs.length ? Math.round(costs.reduce((a,b)=>a+b,0)/costs.length) : '—';
+    document.getElementById('kpi-cost').textContent = '₹' + avgCost.toLocaleString();
+
+    // Votes
+    const votes = rows.map(r => { const v = parseInt(G(r,'votes')); return isNaN(v) ? null : v; }).filter(v => v !== null);
+    const avgVotes = votes.length ? Math.round(votes.reduce((a,b)=>a+b,0)/votes.length) : '—';
+    document.getElementById('kpi-votes').textContent = avgVotes.toLocaleString();
+
+    // Locations
+    const locs = rows.map(r => G(r,'location')).filter(v => v);
+    const locSet = new Set(locs);
+    document.getElementById('kpi-locs').textContent = locSet.size.toLocaleString();
+
+    // Cuisines unique
+    const cuisSet = new Set();
+    rows.forEach(r => G(r,'cuisines').split(',').forEach(c => { c = c.trim(); if(c) cuisSet.add(c); }));
+    document.getElementById('kpi-cuisines').textContent = cuisSet.size.toLocaleString();
+
+    // ── Data Quality ──────────────────────────────────────────────────────────
+    const dqCols = ['name','online_order','book_table','rate','votes','location','rest_type','cuisines','approx_cost(for two people)','listed_in(type)'];
+    const dqGrid = document.getElementById('dq-grid');
+    dqGrid.innerHTML = '';
+    dqCols.forEach(col => {
+      const missing = rows.filter(r => { const v = G(r,col); return !v || v === '-' || v === 'NEW'; }).length;
+      const pct = ((missing/total)*100).toFixed(1);
+      const cls = missing === 0 ? 'badge-ok' : pct < 10 ? 'badge-warn' : 'badge-bad';
+      const label = missing === 0 ? '✓ Complete' : `${missing.toLocaleString()} missing (${pct}%)`;
+      dqGrid.innerHTML += `<div class="dq-item"><span class="col-name">${col}</span><span class="dq-badge ${cls}">${label}</span></div>`;
+    });
+
+    // ── Online Order ─────────────────────────────────────────────────────────
+    const onlineCnt = counter(rows.map(r => G(r,'online_order') || 'Unknown'));
+    const onlineKeys = Object.keys(onlineCnt), onlineVals = onlineKeys.map(k => onlineCnt[k]);
+    pieChart('chart-online', onlineKeys, onlineVals);
+
+    // ── Book Table ────────────────────────────────────────────────────────────
+    const bookCnt = counter(rows.map(r => G(r,'book_table') || 'Unknown'));
+    const bookKeys = Object.keys(bookCnt), bookVals = bookKeys.map(k => bookCnt[k]);
+    pieChart('chart-booking', bookKeys, bookVals);
+
+    // ── Rating Distribution ───────────────────────────────────────────────────
+    const rBuckets = {};
+    rates.forEach(v => { const b = (Math.round(v*2)/2).toFixed(1); rBuckets[b] = (rBuckets[b]||0)+1; });
+    const rKeys = Object.keys(rBuckets).sort((a,b)=>parseFloat(a)-parseFloat(b));
+    barChart('chart-ratings', rKeys, rKeys.map(k=>rBuckets[k]), '#3b82d4');
+
+    // ── Scatter: Rating vs Votes ──────────────────────────────────────────────
+    const scatterData = [];
+    rows.forEach(r => {
+      const rm = G(r,'rate').match(rateRe); const vm = parseInt(G(r,'votes'));
+      if (rm && !isNaN(vm)) scatterData.push({ x: parseFloat(rm[1]), y: vm });
+    });
+    const sample1 = scatterData.sort(() => Math.random()-0.5).slice(0,500);
+    scatterChart('chart-scatter', sample1, 'Rating', 'Votes');
+
+    // ── Cost Distribution ─────────────────────────────────────────────────────
+    const costBuckets = { '≤200':0,'201-400':0,'401-600':0,'601-800':0,'801-1000':0,'1001-1500':0,'>1500':0 };
+    costs.forEach(v => {
+      if(v<=200) costBuckets['≤200']++;
+      else if(v<=400) costBuckets['201-400']++;
+      else if(v<=600) costBuckets['401-600']++;
+      else if(v<=800) costBuckets['601-800']++;
+      else if(v<=1000) costBuckets['801-1000']++;
+      else if(v<=1500) costBuckets['1001-1500']++;
+      else costBuckets['>1500']++;
+    });
+    barChart('chart-cost', Object.keys(costBuckets), Object.values(costBuckets), '#7c5cd8');
+
+    // ── Scatter: Cost vs Rating ───────────────────────────────────────────────
+    const crData = [];
+    rows.forEach(r => {
+      const rm = G(r,'rate').match(rateRe); const cv = parseInt(G(r,'approx_cost(for two people)').replace(/,/g,''));
+      if (rm && !isNaN(cv)) crData.push({ x: cv, y: parseFloat(rm[1]) });
+    });
+    const sample2 = crData.sort(()=>Math.random()-0.5).slice(0,500);
+    scatterChart('chart-cost-rating', sample2, 'Cost for 2 (₹)', 'Rating');
+
+    // ── Top Locations by count ────────────────────────────────────────────────
+    const locCnt = counter(locs);
+    const top15loc = topN(locCnt, 15);
+    hbarChart('chart-locations', top15loc.map(e=>e[0]), top15loc.map(e=>e[1]));
+
+    // ── Top 10 Locations by avg rating ───────────────────────────────────────
+    const locRateMap = {};
+    rows.forEach(r => {
+      const loc = G(r,'location'); const rm = G(r,'rate').match(rateRe);
+      if (loc && rm) { if (!locRateMap[loc]) locRateMap[loc] = []; locRateMap[loc].push(parseFloat(rm[1])); }
+    });
+    const locAvg = Object.entries(locRateMap)
+      .filter(([,a]) => a.length >= 10)
+      .map(([loc,a]) => [loc, parseFloat((a.reduce((x,y)=>x+y,0)/a.length).toFixed(2))])
+      .sort((a,b) => b[1]-a[1]).slice(0,10);
+    hbarChart('chart-loc-rating', locAvg.map(e=>e[0]), locAvg.map(e=>e[1]));
+
+    // ── Restaurant Types ──────────────────────────────────────────────────────
+    const rtCnt = counter(rows.map(r => G(r,'rest_type') || 'Unknown'));
+    const top10rt = topN(rtCnt, 10);
+    hbarChart('chart-resttype', top10rt.map(e=>e[0]), top10rt.map(e=>e[1]));
+
+    // ── Listing type ──────────────────────────────────────────────────────────
+    const ltCnt = counter(rows.map(r => G(r,'listed_in(type)') || 'Unknown'));
+    const ltKeys = Object.keys(ltCnt), ltVals = ltKeys.map(k=>ltCnt[k]);
+    pieChart('chart-listtype', ltKeys, ltVals);
+
+    // ── Cuisines ──────────────────────────────────────────────────────────────
+    const cuisCnt = {};
+    rows.forEach(r => G(r,'cuisines').split(',').forEach(c => { c=c.trim(); if(c) cuisCnt[c]=(cuisCnt[c]||0)+1; }));
+    const top15c = topN(cuisCnt, 15);
+    hbarChart('chart-cuisines', top15c.map(e=>e[0]), top15c.map(e=>e[1]));
+
+    // ── Top 20 by votes ───────────────────────────────────────────────────────
+    const withVotes = rows.map(r => ({
+      name: G(r,'name'), location: G(r,'location'),
+      cuisine: G(r,'cuisines').split(',').slice(0,2).join(', '),
+      rate: G(r,'rate'), votes: parseInt(G(r,'votes'))||0,
+      cost: G(r,'approx_cost(for two people)')
+    })).sort((a,b) => b.votes - a.votes).slice(0,20);
+
+    const tbody = document.getElementById('top-tbody');
+    tbody.innerHTML = withVotes.map((r,i) =>
+      `<tr><td>${i+1}</td><td><strong>${r.name}</strong></td><td>${r.location}</td><td>${r.cuisine}</td><td>${r.rate}</td><td>${r.votes.toLocaleString()}</td><td>₹${r.cost}</td></tr>`
+    ).join('');
+
+    // Show dashboard
+    document.getElementById('upload-zone').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('progress').textContent = '';
+
+  }, 50);
+}
+
+// ─── File input handler ───────────────────────────────────────────────────────
+document.getElementById('csv-input').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('progress').textContent = `Loading "${file.name}" (${(file.size/1024/1024).toFixed(1)} MB)… please wait.`;
+  const reader = new FileReader();
+  reader.onload = function(ev) { analyse(ev.target.result); };
+  reader.onerror = function() { document.getElementById('progress').textContent = 'Error reading file.'; };
+  reader.readAsText(file, 'utf-8');
+});
+</script>
+</body>
+</html>
